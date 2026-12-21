@@ -184,7 +184,8 @@ enum Msg {
     Batch { res: Res<Batch>, replace: bool, gen: u64 },
     Audio { gen: u64, res: Res<Audio> },
     Prefetch { request: u64, key: PrefetchKey, res: Res<Audio> },
-    Resume(Res<Option<Resume>>),
+    Resume(u64, Res<Option<Resume>>),
+    Remote { request: u64, paused: bool, res: Res<Option<Resume>> },
     PlaySent,
 }
 

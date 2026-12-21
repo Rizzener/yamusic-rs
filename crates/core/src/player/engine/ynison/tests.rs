@@ -206,6 +206,31 @@ fn playlist_snapshot_keeps_duplicates_and_actual_order_after_jump_and_enqueue() 
 }
 
 #[test]
+fn phone_volume_is_reported_without_attenuating_audio_twice() {
+    let mut e = engine();
+    e.cmd(Cmd::Volume(1.0));
+    e.cmd(Cmd::SystemVolume(4, 15));
+    e.ynison.reset();
+    assert_eq!(e.ynison.system_volume, Some(4.0 / 15.0));
+    let (session, updates, _events) = Session::channel();
+    e.ynison.session = Some(session);
+    e.cmd(Cmd::SystemVolume(6, 15));
+    e.cmd(Cmd::SystemVolume(9, 15));
+    assert!(updates.try_recv().is_err());
+    e.ynison.volume_due = Some(Instant::now());
+    e.tick_ynison();
+    assert!(matches!(updates.try_recv(), Ok((_, Update::Volume(0.6)))));
+    assert_eq!(e.gain(), 1.0);
+    e.cmd(Cmd::SystemVolume(9, 15));
+    e.cmd(Cmd::SystemVolume(1, 0));
+    assert!(e.ynison.volume_due.is_none());
+    e.cmd(Cmd::SystemVolume(0, 15));
+    e.ynison.volume_due = Some(Instant::now());
+    e.tick_ynison();
+    assert!(matches!(updates.try_recv(), Ok((_, Update::Volume(0.0)))));
+}
+
+#[test]
 fn status_queue_and_volume_are_sent_separately() {
     let mut e = engine();
     e.cmd(Cmd::PlayList { source: source(), tracks: vec![track(1), track(2)], start: 0, after: After::Loop });

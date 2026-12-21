@@ -578,6 +578,17 @@ impl Engine {
                     self.ynison.seek_due = Some(Instant::now() + Duration::from_millis(200));
                 }
             }
+            #[cfg(any(target_os = "android", test))]
+            Cmd::SystemVolume(level, max) => {
+                if max <= 0 {
+                    return;
+                }
+                let v = level.clamp(0, max) as f32 / max as f32;
+                if self.ynison.system_volume != Some(v) {
+                    self.ynison.system_volume = Some(v);
+                    self.ynison.volume_due = Some(Instant::now() + Duration::from_millis(250));
+                }
+            }
             Cmd::Volume(v) => {
                 let v = v.clamp(0.0, 1.0);
                 if v.is_finite() && v != self.volume {

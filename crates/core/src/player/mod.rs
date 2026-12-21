@@ -121,6 +121,9 @@ pub enum Cmd {
     Prev,
     Seek(f32),
     Volume(f32),
+    /// Уровень мультимедиа на телефоне. Звук уже регулирует сама система.
+    #[cfg(any(target_os = "android", test))]
+    SystemVolume(i32, i32),
     Loudness(Loudness),
     LikeTrack(Track, Option<LikeCompleted>),
     Dislike(Option<LikeCompleted>),

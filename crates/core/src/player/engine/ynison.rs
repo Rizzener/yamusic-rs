@@ -19,6 +19,7 @@ pub(super) struct Ynison {
     pub session: Option<Session>,
     pub seek_due: Option<Instant>,
     pub volume_due: Option<Instant>,
+    pub system_volume: Option<f32>,
     pub remote_request: u64,
     pub remote_pending: bool,
     /// Поколение трека, загруженного по команде другого клиента. Не отправляем его обратно.
@@ -41,7 +42,7 @@ impl Ynison {
     }
 
     pub fn reset(&mut self) {
-        *self = Self { remote_request: self.remote_request + 1, ..Self::default() };
+        *self = Self { remote_request: self.remote_request + 1, system_volume: self.system_volume, ..Self::default() };
     }
 }
 
@@ -70,7 +71,8 @@ impl Engine {
                 return;
             }
             let Some(api) = &self.api else { return };
-            self.ynison.session = Some(Session::start(api.token().to_owned(), self.volume));
+            let volume = self.ynison.system_volume.unwrap_or(self.volume);
+            self.ynison.session = Some(Session::start(api.token().to_owned(), volume));
         }
         self.publish_queue();
     }
@@ -153,7 +155,7 @@ impl Engine {
         if self.ynison.volume_due.is_some_and(|at| now >= at) {
             self.ynison.volume_due = None;
             if let Some(session) = &self.ynison.session {
-                session.send(Update::Volume(self.volume));
+                session.send(Update::Volume(self.ynison.system_volume.unwrap_or(self.volume)));
             }
         }
     }

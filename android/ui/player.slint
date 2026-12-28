@@ -4,6 +4,104 @@
 import { LyricsView } from "lyrics.slint";
 import { Now, LyricsLayout, Row, IconButton, SkipIcon, DeviceIcon, CollapseIcon, Cover, TrackRow, T } from "common.slint";
 
+component QueueRow inherits Rectangle {
+    in property <LyricsLayout> metrics;
+    in property <image> cover;
+    in property <string> title;
+    in property <string> artists;
+    in property <bool> explicit;
+    in property <bool> current-track;
+    callback activate();
+    callback menu();
+    // У всех строк один шаг, в том числе у треков без исполнителя.
+    height: max(76px, root.metrics.sp20 + 2px + root.metrics.sp16 + 16px);
+
+    artwork := Cover {
+        x: 16px;
+        y: (root.height - self.height) / 2;
+        width: 52px;
+        height: 52px;
+        radius: 4px;
+        source: root.cover;
+        if root.current-track: Rectangle {
+            background: #00000080;
+        }
+        if root.current-track: Rectangle {
+            property <bool> small;
+            width: self.small && Now.playing ? 7.2px : 12px;
+            height: self.width;
+            border-radius: self.width / 2;
+            background: #ff0;
+            animate width { duration: 250ms; easing: cubic-bezier(0.2, 0, 0.8, 1); }
+            Timer {
+                running: Now.playing;
+                interval: 250ms;
+                triggered => { parent.small = !parent.small; }
+            }
+        }
+    }
+    Rectangle {
+        x: artwork.x + artwork.width + 12px;
+        width: max(0px, root.width - self.x - 56px);
+        height: name.height + (root.artists == "" ? 0px : 2px + subtitle.height);
+        y: (root.height - self.height) / 2;
+        name := Text {
+            x: 0px;
+            y: 0px;
+            width: max(0px, parent.width - (root.explicit ? root.metrics.sp16 + 4px : 0px));
+            height: root.metrics.sp20;
+            text: root.title;
+            color: #fff;
+            font-size: root.metrics.sp16;
+            font-weight: 500;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        if root.explicit: Image {
+            x: min(name.preferred-width, name.width) + 4px;
+            y: (name.height - self.height) / 2;
+            width: root.metrics.sp16;
+            height: self.width;
+            source: Now.icons.explicit;
+            colorize: #fff;
+        }
+        subtitle := Text {
+            y: name.height + 2px;
+            width: parent.width;
+            height: root.metrics.sp16;
+            text: root.artists;
+            color: #ffffff80;
+            font-size: root.metrics.sp14;
+            font-weight: 500;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+    property <bool> held;
+    tap := TouchArea {
+        x: 0px;
+        width: max(0px, root.width - 48px);
+        pointer-event(event) => {
+            if event.kind == PointerEventKind.down { root.held = false; }
+        }
+        clicked => { if !root.held { root.activate(); } }
+    }
+    Timer {
+        running: tap.pressed && !root.held && abs(tap.mouse-y - tap.pressed-y) < 8px && abs(tap.mouse-x - tap.pressed-x) < 8px;
+        interval: 500ms;
+        triggered => {
+            root.held = true;
+            root.menu();
+        }
+    }
+    IconButton {
+        x: root.width - self.width;
+        icon: Now.icons.more;
+        tint: #ffffff80;
+        clicked => { root.menu(); }
+    }
+}
+
 /// Кнопка 72×48 под плеером: повтор, текст, таймер, звук.
 component PillButton inherits Rectangle {
     in property <image> icon;
@@ -150,6 +248,11 @@ export component Player inherits Rectangle {
     property <length> base: root.split ? max(root.controls-y, root.art-y + root.art-size - 298px) : root.controls-y;
     property <length> header-y: root.split ? 20px : T.top;
     property <length> queue-y: root.header-y + 48px;
+    property <bool> check-remote: root.open && root.queue-open && Now.has-track && !Now.playing && !Now.loading;
+    changed check-remote => {
+        if self.check-remote && !Now.devices-loading { Now.load-devices(); }
+    }
+    property <bool> show-remote: root.check-remote && Now.remote-playing-on != "";
     property <length> lyrics-width: min(root.width * 0.80, 720px);
     property <length> lyrics-y: root.metrics.top;
 
@@ -817,71 +920,32 @@ export component Player inherits Rectangle {
             x: (root.width - self.width) / 2;
             width: min(root.width, 680px);
             content-width: self.width;
-            content-height: (Now.queue.length + 1) * 84.5px + 60px;
-            Rectangle {
-                height: 76px;
+            content-height: (Now.queue.length + 1) * current.height + root.metrics.bottom;
+            current := QueueRow {
+                metrics: root.metrics;
+                y: 0px;
+                width: queue.width;
                 background: #ffffff14;
-                Cover {
-                    x: 16px;
-                    y: 12px;
-                    width: 52px;
-                    height: 52px;
-                    source: Now.cover;
-                }
-                Text {
-                    x: 80.4px;
-                    y: 18.9px;
-                    width: queue.width - 80.4px - 56px;
-                    text: Now.title;
-                    color: #fff;
-                    font-size: 17px;
-                    font-weight: 500;
-                    overflow: elide;
-                }
-                Text {
-                    x: 80.4px;
-                    y: 41px;
-                    width: queue.width - 80.4px - 56px;
-                    text: Now.artists;
-                    color: #ffffff80;
-                    font-size: 14px;
-                    overflow: elide;
-                }
+                cover: Now.cover;
+                title: Now.title;
+                artists: Now.artists;
+                explicit: Now.explicit;
+                current-track: true;
+                activate => { Now.play-pause(); }
+                menu => { root.open-menu(); }
             }
-            for row[i] in Now.queue: Rectangle {
-                y: (i + 1) * 84.5px;
-                height: 76px;
-                Cover {
-                    x: 16px;
-                    y: 12px;
-                    width: 52px;
-                    height: 52px;
-                    source: row.cover;
-                }
-                Text {
-                    x: 80.4px;
-                    y: 18.9px;
-                    width: queue.width - 80.4px - 56px;
-                    text: row.title;
-                    color: #fff;
-                    font-size: 17px;
-                    font-weight: 500;
-                    overflow: elide;
-                }
-                Text {
-                    x: 80.4px;
-                    y: 41px;
-                    width: queue.width - 80.4px - 56px;
-                    text: row.subtitle;
-                    color: #ffffff80;
-                    font-size: 14px;
-                    overflow: elide;
-                }
-                TouchArea {
-                    clicked => {
-                        Now.jump(i);
-                        root.queue-open = false;
-                    }
+            for row[i] in Now.queue: QueueRow {
+                metrics: root.metrics;
+                y: (i + 1) * current.height;
+                width: queue.width;
+                cover: row.cover;
+                title: row.title;
+                artists: row.subtitle;
+                explicit: row.explicit;
+                menu => { Now.queue-menu(i); }
+                activate => {
+                    Now.jump(i);
+                    root.queue-open = false;
                 }
             }
         }
@@ -902,13 +966,24 @@ export component Player inherits Rectangle {
         }
     }
     Text {
-        y: root.header-y + 15px;
-        width: root.width;
+        y: root.header-y + (root.show-remote ? 6px : 15px);
+        width: max(0px, root.width - 192px);
         text: Now.source;
         color: #ffffffe6;
         font-size: 14px;
         font-weight: 500;
         horizontal-alignment: center;
+        overflow: elide;
+    }
+    if root.show-remote: Text {
+        y: root.header-y + 24px;
+        width: max(0px, root.width - 192px);
+        text: "играет " + Now.remote-playing-on;
+        color: #ff0;
+        font-size: 14px;
+        font-weight: 500;
+        horizontal-alignment: center;
+        overflow: elide;
     }
     // Название альбома или плейлиста в шапке открывает его.
     TouchArea {
@@ -917,6 +992,7 @@ export component Player inherits Rectangle {
         width: root.width - 160px;
         height: 48px;
         clicked => {
+            root.queue-open = false;
             root.open = false;
             Now.open-source();
         }

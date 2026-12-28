@@ -158,6 +158,7 @@ export global Now {
     callback add-to-playlist(int);
     callback like-artist(int);
     callback jump(int);
+    callback queue-menu(int);
     callback set-quality(int);
     callback start-timer(int, bool);
     callback stop-timer();
@@ -172,6 +173,7 @@ export global Now {
     in property <bool> devices-loading;
     in property <string> devices-hint;
     in property <bool> remote-device-active;
+    in property <string> remote-playing-on;
     callback load-devices();
     callback select-device(int);
 }

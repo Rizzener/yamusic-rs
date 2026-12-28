@@ -596,6 +596,13 @@ fn set_queue(ui: &App, tracks: &[Track]) {
             });
         }
     });
+    // Индекс относится к показанному списку, даже если плеер уже сменил трек.
+    let displayed = tracks.to_vec();
+    ui.global::<Now>().on_queue_menu(move |i| {
+        if let Some(t) = displayed.get(i as usize) {
+            pages::track_menu(t.clone());
+        }
+    });
     ui.global::<Now>().set_queue(ModelRc::from(model));
 }
 
@@ -696,6 +703,10 @@ fn web_icon(sprite: &assets::Sprite, name: &str) -> Option<slint::Image> {
 /// Иконки, для которых в спрайте веб-версии нет похожих.
 const OWN_ICONS: &[(&str, &str)] = &[
     (
+        "ic_universal_marking_16",
+        r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.75" fill="none" stroke="#fff" stroke-width="1.5"/><path fill="#fff" d="M7.1 4h1.8v5H7.1z"/><circle cx="8" cy="11" r="1" fill="#fff"/></svg>"##,
+    ),
+    (
         "ui_kit_ic_profile_24",
         r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4.5 20c1.4-3.3 4.2-5 7.5-5s6.1 1.7 7.5 5"/></svg>"##,
     ),
@@ -719,7 +730,7 @@ const WEB_ICONS: &[(&str, &str)] = &[
     ("ic_android_concerts_light_theme_default", "navigationConcerts_xs"),
     ("ic_android_my_music_test_default", "navigationCollection_xs"),
     ("ic_arrow_mid_down_24", "arrowDown_xs"),
-    ("ui_kit_ic_list_24", "playQueue_xs"),
+    ("ic_queue_24", "playQueue_xs"),
     ("ic_share_new_24", "share_m"),
     ("ic_more_24", "more_xs"),
     ("ic_dislike_24", "dislike_xs"),
@@ -765,7 +776,7 @@ fn load_icons(mut icon: impl FnMut(&str) -> Option<slint::Image>) -> Icons {
         tab_concerts: icon("ic_android_concerts_light_theme_default"),
         tab_collection: icon("ic_android_my_music_test_default"),
         chevron_down: icon("ic_arrow_mid_down_24"),
-        queue: icon("ui_kit_ic_list_24"),
+        queue: icon("ic_queue_24"),
         share: icon("ic_share_new_24"),
         more: icon("ic_more_24"),
         dislike: icon("ic_dislike_24"),
@@ -778,7 +789,7 @@ fn load_icons(mut icon: impl FnMut(&str) -> Option<slint::Image>) -> Icons {
         timer: icon("ic_timer_24"),
         sound: icon("ui_kit_ic_filter_24"),
         listeners: icon("ic_listeners_16"),
-        explicit: icon("ui_kit_ic_circle_attention_outline_16"),
+        explicit: icon("ic_universal_marking_16"),
         info: icon("ui_kit_ic_circle_attention_outline_16"),
         add: icon("ui_kit_ic_add_24"),
         fullscreen: icon("ui_kit_ic_full_screen_24"),

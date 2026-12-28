@@ -146,6 +146,7 @@ pub fn track_changed(track: Option<&Track>) {
         s.similar.clear();
         let Some(ui) = s.ui.upgrade() else { return };
         let now = ui.global::<Now>();
+        now.set_remote_playing_on("".into());
         now.set_timed_lyrics(false);
         now.set_countdown(0);
         now.set_credits(Default::default());
@@ -267,19 +268,20 @@ pub fn reload_playlists() {
     with(|s| load_playlists(s));
 }
 
-/// Запросить актуальный список устройств Ynison для шторки плеера.
+/// Шторка устройств и подпись над очередью используют один снимок Ynison.
 pub fn load_devices() {
     with(|s| {
         s.devices_seq += 1;
         let seq = s.devices_seq;
         if let Some(ui) = s.ui.upgrade() {
             let now = ui.global::<Now>();
+            now.set_remote_playing_on("".into());
             now.set_devices_loading(true);
             now.set_devices_hint("".into());
         }
         let token = s.api.token().to_string();
         std::thread::spawn(move || {
-            let res = api::ynison::devices(&token, &api::ynison::device_id());
+            let res = api::ynison::devices_and_track(&token, &api::ynison::device_id());
             let _ = slint::invoke_from_event_loop(move || {
                 with(|s| {
                     if s.devices_seq != seq {
@@ -289,8 +291,12 @@ pub fn load_devices() {
                     let now = ui.global::<Now>();
                     now.set_devices_loading(false);
                     match res {
-                        Ok(list) => {
+                        Ok((list, track_id)) => {
                             let empty = list.is_empty();
+                            if !now.get_playing() && track_id.as_deref() == Some(now.get_track_id().as_str()) {
+                                let title = list.iter().find(|d| d.active).map_or("", |d| d.title.as_str());
+                                now.set_remote_playing_on(title.into());
+                            }
                             s.set_devices(&ui, list);
                             now.set_devices_hint(
                                 if empty { "Другие устройства не найдены. Откройте Яндекс Музыку на другом устройстве с тем же аккаунтом" } else { "" }.into(),
@@ -314,10 +320,14 @@ pub fn device(i: usize) -> Option<api::ynison::Device> {
 
 pub fn mark_active_device(active_id: Option<&str>) {
     with(|s| {
+        s.devices_seq += 1;
         for d in &mut s.devices {
             d.active = active_id == Some(d.id.as_str());
         }
         if let Some(ui) = s.ui.upgrade() {
+            let now = ui.global::<Now>();
+            now.set_devices_loading(false);
+            now.set_remote_playing_on("".into());
             let list = s.devices.clone();
             s.set_devices(&ui, list);
         }

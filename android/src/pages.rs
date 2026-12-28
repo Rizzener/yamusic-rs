@@ -300,7 +300,10 @@ pub fn start(ui: &App, api: Arc<Api>, player: Player) {
     p.on_search_submit(|t| search_edited(t.to_string(), Duration::ZERO));
     p.on_menu(|b, i| {
         let (b, first) = part(b);
-        menu(b, first + i as usize)
+        let track = with(|s| s.block(b)?.tracks.get(first + i as usize).cloned()).flatten();
+        if let Some(t) = track {
+            track_menu(t);
+        }
     });
     p.on_menu_action(menu_action);
     p.on_about_current(|| {
@@ -721,9 +724,8 @@ fn track(b: usize, i: usize) {
     });
 }
 
-fn menu(b: usize, i: usize) {
+pub(super) fn track_menu(t: Track) {
     with(|s| {
-        let Some(t) = s.block(b).and_then(|b| b.tracks.get(i).cloned()) else { return };
         let Some(ui) = s.ui.upgrade() else { return };
         let pages = ui.global::<Pages>();
         let mut row = prow(&t, None, false);
@@ -737,8 +739,11 @@ fn menu(b: usize, i: usize) {
             IMAGES.with(|images| {
                 images.get(&api::pic(uri, px), px, move |img| {
                     if let Some(ui) = weak.upgrade() {
-                        row.cover = img.clone();
-                        ui.global::<Pages>().set_menu_track(row.clone());
+                        let pages = ui.global::<Pages>();
+                        if pages.get_menu_track().id == row.id {
+                            row.cover = img.clone();
+                            pages.set_menu_track(row.clone());
+                        }
                     }
                 })
             });

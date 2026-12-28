@@ -102,7 +102,12 @@ impl Apk {
     /// Векторная иконка `res/drawable*/<name>.xml` в виде SVG.
     pub fn icon(&mut self, name: &str) -> Option<String> {
         let suffix = format!("/{name}.xml");
-        let path = self.entries.keys().find(|k| k.starts_with("res/drawable") && k.ends_with(&suffix))?.clone();
+        let path = match self.entries.keys().find(|k| k.starts_with("res/drawable") && k.ends_with(&suffix)) {
+            Some(path) => path.clone(),
+            None if name == "ic_queue_24" => return self.icon("ui_kit_ic_list_24"),
+            None if name == "ic_universal_marking_16" => return self.icon("ui_kit_ic_circle_attention_outline_16"),
+            None => return None,
+        };
         let svg = crate::vector::to_svg(&self.read(&path)?);
         if svg.is_none() {
             log(format!("иконка {name} не разобралась"));

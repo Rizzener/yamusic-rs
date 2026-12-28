@@ -79,10 +79,23 @@ pub struct Device {
 
 /// Список других доступных устройств воспроизведения в аккаунте.
 pub fn devices(token: &str, my_id: &str) -> Res<Vec<Device>> {
+    devices_and_track(token, my_id).map(|(list, _)| list)
+}
+
+/// Устройства и плеер из одного ответа. Активным может быть и устройство на паузе.
+pub fn devices_and_track(token: &str, my_id: &str) -> Res<(Vec<Device>, Option<String>)> {
     let ctl = format!("{my_id}-ctl");
     let (mut ws, state) = connect_with(token, &ctl, None, true)?;
     let _ = ws.close(None);
-    Ok(parse_devices(&state, my_id))
+    Ok((parse_devices(&state, my_id), playing_track(&state)))
+}
+
+fn playing_track(state: &Value) -> Option<String> {
+    let playing = parse(state)?;
+    if playing.paused {
+        return None;
+    }
+    playing.track_id().filter(|id| !id.is_empty()).map(str::to_owned)
 }
 
 /// Перевести активное воспроизведение на устройство `target_id`.
@@ -506,6 +519,22 @@ mod tests {
             let playing = super::parse(&state);
             assert_eq!(playing.as_ref().and_then(super::Playing::track_id), expected);
         }
+    }
+
+    #[test]
+    fn device_track_requires_active_playback() {
+        let mut state = serde_json::json!({"player_state": {"status": {}, "player_queue": {
+            "current_playable_index": 1,
+            "playable_list": [
+                {"playable_type": "OTHER", "playable_id": "x"},
+                {"playable_type": "TRACK", "playable_id": "42"}
+            ]
+        }}});
+        assert_eq!(super::playing_track(&state), None);
+        state["player_state"]["status"]["paused"] = false.into();
+        assert_eq!(super::playing_track(&state).as_deref(), Some("42"));
+        state["player_state"]["status"]["paused"] = true.into();
+        assert_eq!(super::playing_track(&state), None);
     }
 
     #[test]
